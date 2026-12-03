@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EN VIVO — 生放送</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%225%22 fill=%22%23d01020%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Three.js r160 servido LOCALMENTE (funciona sin internet) -->
+  <script type="importmap">
+  { "imports": {
+      "three": "./node_modules/three/build/three.module.js",
+      "three/addons/": "./node_modules/three/examples/jsm/"
+  } }
+  </script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- ===================== HUD de la videocámara ===================== -->
+  <div id="hud" class="hidden">
+    <div id="rec"><span class="dot">●</span> REC <span id="rec-time">00:00:00</span></div>
+    <div id="tape-date">OCT. 13 2026 &nbsp; <span id="clock">23:58</span></div>
+    <div id="battery"><span></span><span></span><span></span><span></span></div>
+    <div id="objective"></div>
+    <div id="counters">
+      <div>ANOMALÍAS <b id="anom-count">0</b>/12</div>
+      <div>CINTAS <b id="tape-count">0</b>/6</div>
+      <div>OFUDA <b id="ofuda-count">0</b></div>
+    </div>
+    <div id="health"><div id="health-fill"></div><label>KAEDE</label></div>
+    <div id="marks"><div id="mark-fill"></div><label>MARCA</label></div>
+    <div id="slowbar" class="hidden"><div id="slow-fill"></div><label>SLOW</label></div>
+    <div id="ammo">
+      <div id="ammo-main"><span id="ammo-mag">8</span><span class="sep">/</span><span id="ammo-res">24</span></div>
+      <div id="ammo-name">PISTOLA</div>
+      <div id="slots"></div>
+    </div>
+    <div id="crosshair"></div>
+    <div id="smoke-timer" class="hidden"><div id="smoke-fill"></div><span>¡GRABA EL HUMO! <b>[C + clic]</b> o OFUDA <b>[F]</b></span></div>
+    <div id="prompt"></div>
+    <div id="toast"></div>
+    <div id="subtitle"></div>
+    <div id="viewfinder" class="hidden">
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div id="vf-center"></div>
+      <div id="vf-label">● GRABANDO &nbsp; ZOOM ×1.6 &nbsp; [clic] CAPTURAR</div>
+    </div>
+    <div id="capture-flash"></div>
+    <div id="note-card" class="hidden"><h3 id="note-title"></h3><p id="note-text"></p><small>Juego en pausa · [E] cerrar</small></div>
+    <div id="debug" class="hidden"></div>
+  </div>
+  <div id="fade"></div>
+  <div id="letterbox"><div class="bar top"></div><div class="bar bottom"></div></div>
+  <div id="cine-sub"></div>
+  <div id="skip-hint" class="hidden">[ESPACIO] saltar</div>
+
+  <!-- ===================== Pantallas ===================== -->
+  <section id="screen-loading" class="screen">
+    <div class="tv-noise"></div>
+    <h1 class="logo">EN VIVO</h1>
+    <p class="jp">生放送</p>
+    <div id="load-bar"><div id="load-fill"></div></div>
+    <p id="load-text">Cargando la cinta…</p>
+  </section>
+
+  <section id="screen-landing" class="screen hidden">
+    <div class="tv-noise"></div>
+    <header class="land-head">
+      <h1 class="logo">EN VIVO</h1>
+      <p class="jp">生放送 — FPS de terror</p>
+    </header>
+    <p class="land-sub">Elige una cinta</p>
+    <div id="shelf">
+      <button class="tape" data-tape="1"><span class="label">CINTA 1</span><span class="title">EN VIVO</span><span class="desc">Prólogo + B1 · El centro comercial Hoshimi</span></button>
+      <button class="tape" data-tape="2"><span class="label">CINTA 2</span><span class="title">B4</span><span class="desc">El sótano que no existe</span><span class="lock">BLOQUEADA</span></button>
+      <button class="tape alt" data-tape="demo"><span class="label">CINTA DEMO</span><span class="title">ACCIÓN</span><span class="desc">Sin cinemática · directo al combate</span></button>
+      <a class="tape lab" href="lab.html"><span class="label">CINTA LAB</span><span class="title">LABORATORIO</span><span class="desc">Rasterizado · Morphing · Pipeline (WebGL2 puro)</span></a>
+    </div>
+    <div class="land-foot">
+      <button id="btn-options" class="link">Ajustes</button>
+      <button id="btn-controls" class="link">Controles</button>
+      <button id="btn-credits" class="link">Créditos</button>
+      <button id="btn-finales" class="link">Finales</button>
+    </div>
+  </section>
+
+  <section id="screen-finales" class="screen hidden">
+    <h2>CINEMÁTICAS DE LOS FINALES</h2>
+    <p class="land-sub">Ver un final sin jugar (no cuenta como desbloqueado)</p>
+    <div id="finales-list">
+      <button data-final="mask">PASAJERA · ponerse la máscara</button>
+      <button data-final="break">CORTE · romper la máscara</button>
+      <button data-final="name">EN EL AIRE · decir su nombre</button>
+    </div>
+    <button class="back">Volver</button>
+  </section>
+
+  <section id="screen-message" class="screen hidden">
+    <div class="msg-box">
+      <p id="start-message">Esta grabación fue recuperada en el sótano del centro comercial Hoshimi la mañana del 14 de octubre.<br><br>No se ha podido identificar a todas las personas que aparecen en ella.</p>
+      <p class="warn">⚠ Contiene luces intermitentes, sonidos fuertes y sustos repentinos. Se recomienda usar audífonos.</p>
+      <p class="warn-ctrl">WASD moverse · Ratón apuntar · Clic disparar · R recargar · C videocámara · F ofuda · E usar · ESPACIO saltar cinemática</p>
+      <small>[clic] continuar</small>
+    </div>
+  </section>
+
+  <section id="screen-pause" class="screen hidden">
+    <h2>PAUSA ❚❚</h2>
+    <button id="btn-resume">Continuar</button>
+    <button id="btn-pause-options">Ajustes</button>
+    <button id="btn-pause-controls">Controles</button>
+    <button id="btn-quit">Volver a las cintas</button>
+  </section>
+
+  <section id="screen-options" class="screen hidden">
+    <h2>AJUSTES</h2>
+    <label>Filtro de imagen
+      <select id="opt-filter"><option value="0" selected>Limpio (nítido)</option><option value="1">VHS (cámara de video)</option><option value="2">PS1 (vértices temblorosos)</option></select>
+    </label>
+    <label>Sensibilidad del mouse <input id="opt-sens" type="range" min="0.3" max="2" step="0.05" value="0.9"></label>
+    <label>Volumen <input id="opt-vol" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+    <label>Calidad (resolución) <select id="opt-quality"><option value="0">Alta (100 %)</option><option value="1" selected>Media (75 %)</option><option value="2">Baja (50 %, PC lentas)</option></select></label>
+    <label>Recarga automática al vaciar el cargador <input id="opt-autoreload" type="checkbox"></label>
+    <button id="btn-options-back">Volver</button>
+  </section>
+
+  <section id="screen-controls" class="screen hidden">
+    <h2>CONTROLES</h2>
+    <table class="controls">
+      <tr><td>W A S D</td><td>moverse</td></tr>
+      <tr><td>Shift</td><td>correr (gasta estamina)</td></tr>
+      <tr><td>Mouse / clic</td><td>mirar / disparar (subfusil: mantener)</td></tr>
+      <tr><td>R</td><td>recargar</td></tr>
+      <tr><td>1 · 2 · 3</td><td>pistola · subfusil · escopeta</td></tr>
+      <tr><td>C o clic derecho</td><td>videocámara: capturar anomalías y sellar el humo</td></tr>
+      <tr><td>F</td><td>lanzar ofuda (sella al instante)</td></tr>
+      <tr><td>Q</td><td>cámara lenta (cuando tengas medidor SLOW)</td></tr>
+      <tr><td>E</td><td>recoger / leer / interactuar</td></tr>
+      <tr><td>L</td><td>linterna</td></tr>
+      <tr><td>F3</td><td>modo depuración</td></tr>
+      <tr><td>Esc</td><td>pausa</td></tr>
+    </table>
+    <button class="back">Volver</button>
+  </section>
+
+  <section id="screen-credits" class="screen hidden">
+    <h2>CRÉDITOS</h2>
+    <div class="credits" id="credits-text"></div>
+    <button class="back">Volver</button>
+  </section>
+
+  <section id="screen-dead" class="screen hidden">
+    <div class="tv-noise strong"></div>
+    <h1 class="lost">SEÑAL PERDIDA</h1>
+    <p id="dead-cause"></p>
+    <button id="btn-retry">Rebobinar ◀◀ (R)</button>
+    <button id="btn-dead-quit" class="link">Volver a las cintas</button>
+  </section>
+
+  <section id="screen-choice" class="screen hidden">
+    <h2 class="choice-title">La máscara está en el suelo.</h2>
+    <p class="choice-sub">Mio respira. Tsuyu espera.</p>
+    <div id="choices"></div>
+  </section>
+
+  <section id="screen-ending" class="screen hidden">
+    <h1 id="end-title"></h1>
+    <p id="end-text"></p>
+    <button id="btn-end">Volver a las cintas</button>
+  </section>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

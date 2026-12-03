@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LAB — EN VIVO</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%225%22 fill=%22%23d01020%22/%3E%3C/svg%3E">
+<style>
+  :root { --rojo:#e01b24; --hueso:#ece4d0; --gris:#8a857a; --fondo:#000; --panel:#0b0b0b; --borde:#2a2a2a; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--fondo); color:var(--hueso); font-family: "Cascadia Mono","Consolas","Courier New",monospace; font-size:13px; }
+  [hidden] { display:none !important; }
+
+  /* --- efecto CRT / VHS: scanlines + viñeta por encima de todo --- */
+  body::before { content:""; position:fixed; inset:0; pointer-events:none; z-index:50;
+    background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,.28) 3px);
+    mix-blend-mode:multiply; }
+  body::after { content:""; position:fixed; inset:0; pointer-events:none; z-index:51;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 60%, rgba(0,0,0,.55) 100%); }
+  @keyframes parpadeo { 0%,60% {opacity:1} 61%,100% {opacity:.15} }
+
+  header { display:flex; align-items:center; gap:18px; padding:10px 18px; border-bottom:1px solid var(--borde); }
+  header .rec { color:var(--rojo); font-weight:bold; letter-spacing:.12em; }
+  header .rec i { font-style:normal; animation:parpadeo 1.4s steps(1) infinite; }
+  header a { margin-left:auto; color:var(--hueso); text-decoration:none; border:1px solid var(--borde); padding:4px 10px; }
+  header a:hover { border-color:var(--rojo); color:var(--rojo); }
+
+  nav { display:flex; gap:4px; padding:10px 18px 0; border-bottom:1px solid var(--borde); }
+  .pestana { background:transparent; color:var(--gris); border:1px solid var(--borde); border-bottom:none; padding:8px 16px; font:inherit; cursor:pointer; letter-spacing:.05em; }
+  .pestana:hover { color:var(--hueso); }
+  .pestana.activa { color:var(--hueso); background:var(--panel); border-color:var(--rojo); }
+  .pestana small { color:var(--rojo); }
+
+  main { padding:16px 18px 40px; }
+  .demo { display:flex; flex-wrap:wrap; gap:18px; align-items:flex-start; }
+  .col-lienzo { flex:0 1 660px; min-width:320px; }
+  .col-panel { flex:1 1 340px; min-width:300px; background:var(--panel); border:1px solid var(--borde); padding:4px 14px 14px; }
+  canvas { width:100%; max-width:640px; height:auto; aspect-ratio:4/3; background:#000; border:1px solid var(--rojo); display:block; image-rendering:pixelated; cursor:crosshair; box-shadow:0 0 18px rgba(224,27,36,.25); margin:8px 0; }
+  h3 { margin:14px 0 6px; font-size:12px; color:var(--rojo); letter-spacing:.14em; text-transform:uppercase; }
+  .barra-modo { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin:4px 0; }
+  .sep { width:1px; height:18px; background:var(--borde); }
+  .btn { background:#111; color:var(--hueso); border:1px solid var(--borde); padding:5px 12px; font:inherit; cursor:pointer; }
+  .btn:hover { border-color:var(--hueso); }
+  .btn.rojo { border-color:var(--rojo); color:var(--rojo); }
+  .btn.rojo:hover { background:var(--rojo); color:#000; }
+  select { background:#111; color:var(--hueso); border:1px solid var(--borde); font:inherit; padding:3px; }
+  input[type=radio], input[type=checkbox] { accent-color:var(--rojo); }
+  label { cursor:pointer; }
+  .estado { color:var(--gris); min-height:1.3em; }
+  .nota, .peq { color:var(--gris); font-size:12px; margin:6px 0; }
+  code { color:var(--hueso); background:#161616; padding:0 3px; }
+
+  /* deslizadores */
+  .ds { display:grid; grid-template-columns: 120px 1fr 62px; gap:8px; align-items:center; margin:3px 0; }
+  .ds .et { color:var(--gris); }
+  .ds output { text-align:right; color:var(--hueso); }
+  .ds-mini { display:inline-grid; grid-template-columns:auto 110px 52px; }
+  input[type=range] { accent-color:var(--rojo); width:100%; }
+
+  /* tablas / código */
+  .tabla { border-collapse:collapse; width:100%; }
+  .tabla th, .tabla td { border-bottom:1px solid #1a1a1a; padding:3px 6px; text-align:left; font-weight:normal; }
+  .tabla th { color:var(--gris); }
+  .tabla td { color:var(--hueso); }
+  pre { margin:6px 0; white-space:pre-wrap; word-break:break-word; }
+  .codigo { background:#050505; border:1px solid var(--borde); padding:8px; font-size:12px; line-height:1.45; color:var(--hueso); overflow:auto; max-height:430px; }
+  .pseudo { background:#050505; border:1px solid var(--borde); padding:6px 0; font-size:12.5px; }
+  .pseudo .ln { display:block; padding:1px 10px; border-left:3px solid transparent; white-space:pre; }
+  .pseudo .ln.on { background:rgba(224,27,36,.22); border-left-color:var(--rojo); color:#fff; }
+  .error { color:#ff6b6b; background:#200; border:1px solid var(--rojo); padding:8px; white-space:pre-wrap; }
+
+  /* matrices */
+  .mats { display:flex; flex-wrap:wrap; gap:14px; margin-top:6px; }
+  .mat-n { color:var(--rojo); font-size:12px; margin-bottom:2px; }
+  .mat table { border-left:2px solid var(--hueso); border-right:2px solid var(--hueso); border-radius:6px; border-collapse:collapse; }
+  .mat td { padding:1px 7px; text-align:right; font-variant-numeric:tabular-nums; }
+
+  footer { color:var(--gris); padding:0 18px 20px; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="rec"><i>●</i> REC &nbsp;LAB — EN VIVO</span>
+  <a href="index.html">← Volver</a>
+</header>
+<nav>
+  <button class="pestana" data-demo="raster">1 · Rasterizado <small>sem. 14</small></button>
+  <button class="pestana" data-demo="morph">2 · Morphing <small>sem. 15</small></button>
+  <button class="pestana" data-demo="pipeline">3 · Pipeline <small>sem. 3–5</small></button>
+</nav>
+<main>
+  <section class="vista" id="vista-raster"></section>
+  <section class="vista" id="vista-morph" hidden></section>
+  <section class="vista" id="vista-pipeline" hidden></section>
+</main>
+<footer>WebGL2 puro (OpenGL ES 3.0), sin librerías. Atajos: teclas 1, 2, 3 para cambiar de pestaña.</footer>
+<script type="module" src="js/lab/main.js"></script>
+</body>
+</html>

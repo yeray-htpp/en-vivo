@@ -1,0 +1,14 @@
+{
+  "name": "en-vivo",
+  "version": "1.0.0",
+  "description": "EN VIVO - FPS J-horror (Computacion Grafica y Visual)",
+  "scripts": {
+    "start": "node tools/servidor.mjs",
+    "obj": "node tools/export-obj.mjs"
+  },
+  "keywords": [],
+  "type": "module",
+  "dependencies": {
+    "three": "^0.160.0"
+  }
+}
