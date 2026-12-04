@@ -267,6 +267,7 @@ class Game {
     addEventListener('keydown', e => {
       if (e.code === 'Space' && this.state === 'cinematic') { this.cine.skip(); return; }
       if (e.code === 'Space' && this.state === 'endcine') { this.endCine.skip(); return; }
+      if (e.code === 'Space' && this.state === 'wake' && this.wake && this.wake.t < 6.4) { this.wake.t = 6.4; return; }   // saltar el despertar
       if (this.state === 'dead' && e.code === 'KeyR') { this.respawn(); return; }
       if (this.state !== 'play') return;
       const W = this.weapons;
@@ -375,6 +376,9 @@ class Game {
     this.show(null);
     this.wake = new WakeUp(this);
     this.wake.start();
+    // precompilar con la pantalla en negro (Kaede inconsciente), no al terminar el despertar: antes el
+    // jugador quedaba ~4 s congelado justo cuando debía poder moverse
+    if (!direct) setTimeout(() => { if (this.state === 'wake') this.warmShaders(); }, 60);
     if (direct) { this.wake.t = 3.5; this.wake.f1 = true; fade(false, 300); }
   }
 
@@ -384,7 +388,7 @@ class Game {
     this.hud.show(true);
     this.chapter = new ChapterB1(this);
     this.chapter.start();
-    this.warmShaders();
+    if (this.demo) this.warmShaders();     // la cinta ACCIÓN no pasa por la pantalla negra
     setTimeout(() => { if (this.state === 'play') this.warmShaders(); }, 600);   // texturas que llegan un instante después
     this.checkpoint = null; this.setCheckpoint(3.0, -6.2, Math.PI * 0.95, false);
     if (this.demo) {
